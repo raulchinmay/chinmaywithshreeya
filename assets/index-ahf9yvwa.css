@@ -4,4 +4,4 @@
 
 section[aria-label="The couple"] figcaption span:first-child{white-space:nowrap}
 
-@media(min-width:768px){div.fixed.inset-0.z-50>img{object-fit:contain;object-position:top center}div.fixed.inset-0.z-50 h1{white-space:nowrap}}
+@media(min-width:641px){div.fixed.inset-0.z-50>img{object-fit:contain!important;object-position:top center!important}div.fixed.inset-0.z-50 h1{white-space:nowrap!important}}
