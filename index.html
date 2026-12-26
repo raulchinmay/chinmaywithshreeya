@@ -320,6 +320,17 @@
            form only appears while the album is open. The backend
            has no photo-listing endpoint, so the gallery stays empty
            and uploads are confirmed by the form's thank-you message.
+           Guests may add unlimited photos (the bundle uploads them
+           one at a time, resized to a max 2560px long edge at high
+           JPEG quality 0.92, so they stay near-original to look at
+           while uploading far faster than phone originals). Each
+           photo payload carries uploadedBy (the guest's name, or
+           'Guest' when left blank) so the backend can file it into
+           a per-person subfolder of the Drive album folder; if the
+           backend reports the
+           album storage is full, the guest is told so plainly
+           instead of getting a generic failure. Alerting the
+           couple about full storage is the backend's job.
          - Owner-only actions fail honestly instead of 403ing.
          Nothing else is intercepted. */
       (function () {
@@ -368,6 +379,13 @@
               var data = null;
               try { data = JSON.parse(text); } catch (e) {}
               if (data && data.ok) return data;
+              /* A Drive quota failure may come back as an Apps
+                 Script error page rather than JSON; recognise it
+                 so the guest gets the honest storage-full message
+                 below instead of a generic one. */
+              if (!data && /quota|storage[^<]{0,40}full|insufficient[^<]{0,40}space|out of space/i.test(text)) {
+                throw new Error('storage full');
+              }
               throw new Error((data && data.error) || 'backend');
             });
           }, function (err) {
@@ -404,16 +422,27 @@
           if (albumStatus() !== 'open') {
             return json({ error: 'Photo uploads are not open right now.' });
           }
+          /* uploadedBy names the per-person Drive subfolder the
+             backend files this photo into; blank becomes 'Guest'
+             so every photo lands in a named folder. */
+          var uploadedBy = String(args.uploadedBy || '').trim() || 'Guest';
           return postToBackend({
             type: 'photo',
             base64: String(args.dataBase64 || ''),
             mimeType: String(args.mimeType || 'image/jpeg'),
             filename: photoFilename(args),
-            uploadedBy: String(args.uploadedBy || '').trim(),
+            uploadedBy: uploadedBy,
             caption: String(args.caption || '').trim()
           }, 90000).then(function (data) {
             return json({ data: { ok: true, id: data.id || '' } });
-          }, function () {
+          }, function (err) {
+            var reason = String((err && err.message) || '');
+            if (/storage|quota|full|out of space/i.test(reason)) {
+              return json({ error: 'Our photo album storage is full right now, so this photo could not be added. Please let Shreeya or Chinmay know, and try again later.' });
+            }
+            if (/album closed|not open/i.test(reason)) {
+              return json({ error: 'Photo uploads are not open right now.' });
+            }
             return json({ error: 'Your photo could not be added. Please try again.' });
           });
         }
