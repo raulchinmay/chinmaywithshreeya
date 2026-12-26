@@ -738,5 +738,71 @@
         apply();
       })();
     </script>
+    <script>
+      /* Music pauses when the guest leaves the page (switches app,
+         locks the phone, changes tab) and resumes when they come
+         back - but only if it was actually playing when they left.
+         A guest who muted it, or who has not tapped the cover open
+         yet, hears nothing on return: the resume flag is set only
+         while the audio is playing, and playing implies the invite
+         was opened with sound on.
+
+         Overlay only, invite bundle untouched. Pausing and resuming
+         go through the bundle's own music button where possible, so
+         its playing/muted state and the button icon stay in sync
+         instead of drifting from the audio element. The one direct
+         pause() below covers the brief moment after "Tap to open"
+         (or after unmuting) when playback has started but the
+         bundle has not flipped the button to "Mute music" yet. */
+      (function () {
+        var pausedForBackground = false;
+
+        function inviteAudio() {
+          /* The invite has exactly one audio element. Match it
+             regardless of src: trial serves the music as a file,
+             production embeds it as a data URI, so a src-based
+             selector would silently miss it there. */
+          return document.querySelector('audio');
+        }
+        function musicButton() {
+          return document.querySelector(
+            'button[aria-label="Play music"], button[aria-label="Mute music"]');
+        }
+        function pauseForBackground() {
+          if (pausedForBackground) return;
+          var audio = inviteAudio();
+          if (!audio || audio.paused || audio.ended) return;
+          pausedForBackground = true;
+          var btn = musicButton();
+          if (btn && btn.getAttribute('aria-label') === 'Mute music') btn.click();
+          if (!audio.paused) audio.pause();
+        }
+        function resumeFromBackground() {
+          if (!pausedForBackground || document.hidden) return;
+          /* Clear first: visibility and pageshow can both fire for
+             one return, and a second resume click would mute. */
+          pausedForBackground = false;
+          var btn = musicButton();
+          if (btn && btn.getAttribute('aria-label') === 'Play music') {
+            btn.click();
+            return;
+          }
+          var audio = inviteAudio();
+          if (audio && audio.paused) {
+            var playing = audio.play();
+            if (playing && playing.catch) playing.catch(function () {});
+          }
+        }
+        document.addEventListener('visibilitychange', function () {
+          if (document.hidden) pauseForBackground();
+          else resumeFromBackground();
+        });
+        /* pagehide/pageshow cover the cases visibility misses:
+           the page being put into the back-forward cache, or the
+           browser discarding and restoring it. */
+        window.addEventListener('pagehide', pauseForBackground);
+        window.addEventListener('pageshow', resumeFromBackground);
+      })();
+    </script>
   </body>
 </html>
