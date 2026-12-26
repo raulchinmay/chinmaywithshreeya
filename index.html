@@ -305,7 +305,137 @@
         color: #8a6552 !important;
       }
     </style>
-  </head>
+      <script>
+      /* Backend overlay (self-contained; port to production as-is).
+         The invite bundle talks to Space actions at ./actions; this
+         intercept answers those calls without touching the bundle:
+         - getInvite: the same settings baked into the bundle, never
+           owner, so owner tools (edit invite, RSVP list, photo
+           removal) are never exposed to guests.
+         - submitRsvp / uploadGuestPhoto: forwarded to the couple's
+           Google Apps Script web app, which appends RSVPs to their
+           Sheet and saves guest photos to their Drive folder. The
+           album window (9-14 Feb 2027 IST) is enforced again
+           server-side; getGuestPhotos mirrors it here so the upload
+           form only appears while the album is open. The backend
+           has no photo-listing endpoint, so the gallery stays empty
+           and uploads are confirmed by the form's thank-you message.
+         - Owner-only actions fail honestly instead of 403ing.
+         Nothing else is intercepted. */
+      (function () {
+        var realFetch = window.fetch.bind(window);
+        var BACKEND_URL = 'https://script.google.com/macros/s/AKfycbyRLBZiYXoNty-ZpsB3n8SjeCNZU2mDuc23x25EP0EKE9Y1PIdAGczf4nV_PQW2P3-s8w/exec';
+        var ALBUM_OPEN = Date.parse('2027-02-09T00:00:00+05:30');
+        var ALBUM_CLOSE = Date.parse('2027-02-14T23:59:59+05:30');
+        var FUNCTION_LABELS = {
+          mehendi: "Shreeya's Mehendi",
+          haldi: 'Haldi Carnival',
+          wedding: 'Wedding & Reception',
+          reception: 'Reception'
+        };
+        var settings = {
+          venueName: 'Seagull Resorts',
+          venueAddress: 'Vajreshwari Road, Taluka Vasai, District Palghar, Parol Phata, Maharashtra 401303',
+          closingLine: 'We are so happy to celebrate this with you. Your presence, blessings and love are all we ask for. Please come, eat, dance and make these days ours together.',
+          rsvpNote: 'Kindly RSVP to Shreeya and Chinmay'
+        };
+        function json(body) {
+          return Promise.resolve(new Response(JSON.stringify(body), {
+            status: 200, headers: { 'content-type': 'application/json' }
+          }));
+        }
+        function albumStatus() {
+          var now = Date.now();
+          if (now < ALBUM_OPEN) return 'locked';
+          if (now > ALBUM_CLOSE) return 'closed';
+          return 'open';
+        }
+        /* text/plain keeps this a CORS-simple request (no preflight,
+           which Apps Script cannot answer); the body is still JSON
+           and the script parses it as such. */
+        function postToBackend(payload, timeoutMs) {
+          var controller = ('AbortController' in window) ? new AbortController() : null;
+          var timer = controller ? window.setTimeout(function () { controller.abort(); }, timeoutMs) : null;
+          return realFetch(BACKEND_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            redirect: 'follow',
+            signal: controller ? controller.signal : undefined
+          }).then(function (res) {
+            if (timer) window.clearTimeout(timer);
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = JSON.parse(text); } catch (e) {}
+              if (data && data.ok) return data;
+              throw new Error((data && data.error) || 'backend');
+            });
+          }, function (err) {
+            if (timer) window.clearTimeout(timer);
+            throw err;
+          });
+        }
+        function submitRsvp(args) {
+          var functions = (Array.isArray(args.functions) ? args.functions : [])
+            .map(function (key) { return FUNCTION_LABELS[key] || String(key); });
+          return postToBackend({
+            type: 'rsvp',
+            name: String(args.name || '').trim(),
+            functions: functions,
+            guests: Number(args.guests) || 1,
+            message: String(args.message || '').trim()
+          }, 30000).then(function () {
+            return json({ data: { ok: true } });
+          }, function () {
+            return json({ error: 'Your RSVP could not be saved.' });
+          });
+        }
+        function photoFilename(args) {
+          var ext = args.mimeType === 'image/png' ? 'png'
+            : args.mimeType === 'image/webp' ? 'webp' : 'jpg';
+          var who = String(args.uploadedBy || '').trim();
+          var caption = String(args.caption || '').trim();
+          var label = [who, caption].filter(Boolean).join(' - ')
+            .replace(/[\\/:*?"<>|]/g, '').slice(0, 80).trim();
+          var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '');
+          return (label ? label + ' - ' : 'guest-photo - ') + stamp + '.' + ext;
+        }
+        function uploadGuestPhoto(args) {
+          if (albumStatus() !== 'open') {
+            return json({ error: 'Photo uploads are not open right now.' });
+          }
+          return postToBackend({
+            type: 'photo',
+            base64: String(args.dataBase64 || ''),
+            mimeType: String(args.mimeType || 'image/jpeg'),
+            filename: photoFilename(args),
+            uploadedBy: String(args.uploadedBy || '').trim(),
+            caption: String(args.caption || '').trim()
+          }, 90000).then(function (data) {
+            return json({ data: { ok: true, id: data.id || '' } });
+          }, function () {
+            return json({ error: 'Your photo could not be added. Please try again.' });
+          });
+        }
+        window.fetch = function (input, init) {
+          var url = typeof input === 'string' ? input : (input && input.url) || '';
+          if (!/\/actions(\?|$)/.test(url)) return realFetch(input, init);
+          var body = {};
+          try { body = JSON.parse((init && init.body) || '{}'); } catch (e) {}
+          var args = body.args || {};
+          if (body.action === 'getInvite') {
+            return json({ data: { settings: settings, isOwner: false } });
+          }
+          if (body.action === 'getGuestPhotos') {
+            return json({ data: { status: albumStatus(), isOwner: false, photos: [] } });
+          }
+          if (body.action === 'submitRsvp') return submitRsvp(args);
+          if (body.action === 'uploadGuestPhoto') return uploadGuestPhoto(args);
+          return json({ error: 'That is not available here.' });
+        };
+      })();
+    </script>
+</head>
   <body>
     <div
       data-generated-space-root=""
@@ -659,9 +789,14 @@
             first appears. Clicking goes through the bundle's own
             toggle, so its state and validation stay consistent;
             guests then choose for themselves.
-         3. RSVP guest count starts at 1 (bundle defaults to 2), set
-            once through the input's own change path so the bundle's
-            state follows; guests can still raise it.
+         3. RSVP guest count starts blank with a light placeholder
+            "1" (like the name placeholder), never a hard-coded
+            value telling guests only one is allowed. The bundle
+            defaults to 2 and clamps a cleared field back to 1 in
+            its state, so clearing is routed through its own change
+            path (state becomes 1) and the visible field is then
+            blanked again, leaving the placeholder. Guests can type
+            any number; leaving it blank submits 1.
          4. RSVP message placeholder drops "dietary needs" - dietary
             restrictions are on request, not asked for. */
       (function () {
@@ -720,20 +855,77 @@
           var boxes = form.querySelectorAll('input[type="checkbox"]:checked');
           for (var i = 0; i < boxes.length; i++) boxes[i].click();
           var guests = document.getElementById('rsvp-guests');
-          if (guests && guests.value !== '1') {
-            var setter = Object.getOwnPropertyDescriptor(
-              window.HTMLInputElement.prototype, 'value').set;
-            setter.call(guests, '1');
-            guests.dispatchEvent(new Event('input', { bubbles: true }));
+          if (guests) {
+            guests.placeholder = '1';
+            /* Blank must be submittable: it means 1. */
+            guests.removeAttribute('required');
+            guestsBlank = true;
+            if (guests.value !== '') {
+              var setter = Object.getOwnPropertyDescriptor(
+                window.HTMLInputElement.prototype, 'value').set;
+              setter.call(guests, '');
+              /* The bundle reads this as Number('') || 1, so its
+                 state becomes 1 while the field stays blank. */
+              guests.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            scheduleGuestsBlank();
           }
         }
+        /* True while the guest has left the count blank (placeholder
+           "1" showing, bundle state 1). The bundle re-renders the
+           controlled input with its state value, which would put a
+           solid "1" back after a clear, so re-blank the visible
+           field after it settles. Typing any digit clears this flag
+           first (capture phase, before the bundle clamps), so a
+           typed number is never blanked. */
+        var guestsBlank = false;
+        function enforceGuestsBlank() {
+          if (!guestsBlank) return;
+          var guests = document.getElementById('rsvp-guests');
+          if (!guests || guests.value === '') return;
+          /* Blank through the native setter, not guests.value,
+             so the bundle's own value tracking still reads 1,
+             matching its state, and no change event fires. */
+          var setter = Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype, 'value').set;
+          setter.call(guests, '');
+        }
+        function scheduleGuestsBlank() {
+          if (window.requestAnimationFrame) {
+            window.requestAnimationFrame(enforceGuestsBlank);
+          }
+          window.setTimeout(enforceGuestsBlank, 0);
+          window.setTimeout(enforceGuestsBlank, 50);
+          window.setTimeout(enforceGuestsBlank, 300);
+        }
+        document.addEventListener('input', function (event) {
+          if (!event.target || event.target.id !== 'rsvp-guests') return;
+          guestsBlank = event.target.value === '';
+          if (guestsBlank) scheduleGuestsBlank();
+        }, true);
+        /* Any later re-render of the form (invite data arriving,
+           music state, typing in another field) restores the
+           controlled value "1" over the blank. Keep re-blanking
+           while the guest has left it blank: on focus, so they
+           never type into a solid 1, and on a short interval as
+           a backstop. A typed number clears guestsBlank first,
+           so it is never touched. */
+        document.addEventListener('focusin', function (event) {
+          if (event.target && event.target.id === 'rsvp-guests') {
+            enforceGuestsBlank();
+          }
+        });
+        window.setInterval(enforceGuestsBlank, 250);
         function trimMessageHint() {
           var msg = document.getElementById('rsvp-message');
           if (msg && /dietary/i.test(msg.placeholder)) {
             msg.placeholder = 'Blessings, song requests\u2026';
           }
         }
-        function apply() { tidyWeddingCard(); blankRsvp(); trimMessageHint(); }
+        function apply() {
+          tidyWeddingCard(); blankRsvp(); trimMessageHint();
+          enforceGuestsBlank();
+        }
         new MutationObserver(apply).observe(document.body, { childList: true, subtree: true });
         apply();
       })();
