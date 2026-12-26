@@ -223,49 +223,68 @@
         letter-spacing: 0.025em;
         cursor: pointer;
       }
+      /* Help contacts: slim name-only pills, two side by side.
+         Name centred, red receiver circle on the right - same red
+         circle family as the music and directions buttons. The
+         whole pill is the tap-to-call target; no numbers shown. */
       .dir-support {
         font-family: "Rozha One", Georgia, serif;
-        font-size: 1rem;
+        font-size: 0.95rem;
         text-align: center;
-        margin: 1.4rem 0 0;
+        margin: 1.35rem 0 0;
         color: #472114;
       }
       .dir-contacts {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 0.6rem;
-        margin-top: 0.75rem;
+        gap: 0.5rem;
+        margin-top: 0.7rem;
       }
       .dir-contact {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 2.5rem;
+        padding: 0.3rem 2.4rem 0.3rem 0.75rem;
         background: #fffaf2;
         border: 1px solid #e3c491;
-        border-radius: 0.75rem;
-        padding: 0.7rem 0.6rem;
-        text-align: center;
-      }
-      .dir-contact-name {
-        font-family: "Rozha One", Georgia, serif;
-        font-size: 1rem;
-        color: #8e1f24;
-        margin: 0;
-      }
-      .dir-contact-num {
-        color: #8a6552;
-        font-size: 0.8125rem;
-        margin: 0.1rem 0 0;
-        letter-spacing: 0.02em;
-      }
-      .dir-call {
-        display: inline-block;
-        margin-top: 0.5rem;
-        padding: 0.375rem 1.25rem;
         border-radius: 999px;
+        color: #472114;
+        font-family: "Mukta", system-ui, sans-serif;
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-align: center;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .dir-contact:active { background: #faf0e2; }
+      .dir-contact:focus-visible {
+        outline: 2px solid #8e1f24;
+        outline-offset: 2px;
+      }
+      .dir-contact-call {
+        position: absolute;
+        right: 0.35rem;
+        top: 50%;
+        transform: translateY(-50%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.8rem;
+        height: 1.8rem;
+        border-radius: 999px;
+        border: 1px solid rgba(201, 164, 92, 0.7);
         background: #8e1f24;
         color: #fff6e8;
-        font-weight: 600;
-        font-size: 0.875rem;
-        letter-spacing: 0.025em;
-        text-decoration: none;
+        box-shadow: 0 4px 12px rgba(142, 31, 36, 0.35);
+      }
+      .dir-contact-call svg {
+        display: block;
+        width: 0.9rem;
+        height: 0.9rem;
+        fill: currentColor;
       }
       /* Wedding & Reception card tidy-up: muhurat sits quietly under
          the ceremony note, and the conclude line drops to the very
@@ -315,28 +334,16 @@
           <button type="button" class="dir-copy" id="dirCopy">Copy address</button>
         </div>
 
-        <p class="dir-support">For logistics support, please contact</p>
+        <p class="dir-support">We are happy to help, please call</p>
         <div class="dir-contacts">
-          <div class="dir-contact">
-            <p class="dir-contact-name">Harshal</p>
-            <p class="dir-contact-num">96891 22333</p>
-            <a class="dir-call" href="tel:+919689122333" aria-label="Call Harshal">Call</a>
-          </div>
-          <div class="dir-contact">
-            <p class="dir-contact-name">Jitesh</p>
-            <p class="dir-contact-num">98602 59541</p>
-            <a class="dir-call" href="tel:+919860259541" aria-label="Call Jitesh">Call</a>
-          </div>
-          <div class="dir-contact">
-            <p class="dir-contact-name">Mohit</p>
-            <p class="dir-contact-num">96730 67477</p>
-            <a class="dir-call" href="tel:+919673067477" aria-label="Call Mohit">Call</a>
-          </div>
-          <div class="dir-contact">
-            <p class="dir-contact-name">Vardhan</p>
-            <p class="dir-contact-num">77985 63026</p>
-            <a class="dir-call" href="tel:+917798563026" aria-label="Call Vardhan">Call</a>
-          </div>
+          <a class="dir-contact" href="tel:+919967528340" aria-label="Call Abhi">Abhi<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+919766096477" aria-label="Call Rupesh">Rupesh<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+919860259541" aria-label="Call Jitesh">Jitesh<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+918806677577" aria-label="Call Paresh">Paresh<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+919975900412" aria-label="Call Khushal">Khushal<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+919850538306" aria-label="Call Dipesh">Dipesh<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+919224489927" aria-label="Call Satyam">Satyam<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
+          <a class="dir-contact" href="tel:+918600754460" aria-label="Call Rajesh">Rajesh<span class="dir-contact-call" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span></a>
         </div>
       </div>
     </div>
